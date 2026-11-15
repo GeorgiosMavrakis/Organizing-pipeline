@@ -41,5 +41,7 @@
     "SYNCHRON SLAVE": 40,
     "Standby": 41,
     "VOL/AC": 42,
+    "ventilator": 301,
+    "spontaneous": 302,
     "unknown": 99
 }

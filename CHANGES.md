@@ -11,7 +11,8 @@ MIMIC-IV notebooks without outputs against the eICU notebooks without outputs):
 
 https://github.com/GeorgiosMavrakis/Organizing-pipeline/compare/00934f8ff094645a0f26b5360dc752722b69a9f3...464d8cff064cd20e5614ec74eea25d5a1b6d811f
 
-or locally: `git diff 00934f8ff094645a0f26b5360dc752722b69a9f3 464d8cff064cd20e5614ec74eea25d5a1b6d811f -- Cleaning/`. The outputs of a run, if present, are in a separate
+or locally: `git diff 00934f8ff094645a0f26b5360dc752722b69a9f3 464d8cff064cd20e5614ec74eea25d5a1b6d811f -- Cleaning/`. The bedside-monitor
+fallback came later, in its own commit (the last code commit). The outputs of a run, if present, are in a separate
 commit on top of the code commits.
 
 ## How to run
@@ -47,6 +48,7 @@ commit on top of the code commits.
 | Comments | MIMIC-IV notes on `outtime` replaced by the eICU fact (an ICU death's time is the unit discharge, `outtime`) |
 | `6_validate` | G1 labelled "within plausible bands" (bands unchanged); the closing review of the MIMIC-IV report removed |
 | Follow-up horizon | `study_parameters.json` `{"horizon_days": 7}`, read by `5_organize` and `6_validate` (30 was typed in three places); the last decision `T_MAX = 2 * horizon_days - 1` (13; was 59) and the values in labels and comments are derived from it; names without the horizon: `mortality_after_discharge` (was `mortality_after_discharge_30d`), `truncate_followup_t`, `sf_eicudata_fu` |
+| Bedside monitor as a fallback (last commit) | `3_organize`, new cells `eicu-monitor-md` / `eicu-monitor-combine` right after the pivot: for 10 vital-sign variables, at each timestamp the nurse-charted value when there is one (also when the monitor has a value then), else the `<variable>_monitor` value from BlendedICU; the monitor columns are then dropped, and Combine ABP, O2 saturation, clipping and gridding run unchanged (MAP: each of its six inputs is nurse, else monitor) |
 
 ## Also relevant to the MIMIC-IV notebooks on `main`
 - **Gridding baseline bug.** In `3_organize`'s gridding cell the baseline columns (intime, outtime, los,
@@ -63,7 +65,10 @@ commit on top of the code commits.
   at 30 days, 185 h at 7 days); this branch keeps both values as they were, derived from the horizon.
 
 ## Result on a 50,000-hospitalisation eICU sample
-With the 7-day horizon: 44,879 ICU episodes in the analysis table (216,782 rows; at most 14 per episode); outcome
+Before the bedside-monitor fallback. (With it, on a 5,000-hospitalisation sample: windows without a value, heart
+rate 9.8 → 0.5%, respiratory rate 12.2 → 1.7%, O2 saturation 18.4 → 0.9%, MAP 9.2 → 0.5%, temperature 8.7 → 6.9%;
+one episode joins the cohort, the rest of the table is unchanged apart from these five covariates and
+`n_obs_in_window`.) With the 7-day horizon: 44,879 ICU episodes in the analysis table (216,782 rows; at most 14 per episode); outcome
 sums A 38,745, D 1,983, Z 609, Y 2,592, and 4,151 episodes administratively censored; vent mode per window:
 ventilator 13.5%, spontaneous 30.0%, unknown 56.5%. `6_validate` 44/46: G4 fails (covariates more than 50%
 missing) and **G1** fails, by design: its plausible bands describe a 30-day follow-up. At 7 days the

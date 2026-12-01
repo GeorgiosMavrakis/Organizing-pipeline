@@ -12,7 +12,7 @@ MIMIC-IV notebooks without outputs against the eICU notebooks without outputs):
 https://github.com/GeorgiosMavrakis/Organizing-pipeline/compare/00934f8ff094645a0f26b5360dc752722b69a9f3...464d8cff064cd20e5614ec74eea25d5a1b6d811f
 
 or locally: `git diff 00934f8ff094645a0f26b5360dc752722b69a9f3 464d8cff064cd20e5614ec74eea25d5a1b6d811f -- Cleaning/`. The bedside-monitor
-fallback came later, in its own commit (the last code commit). The outputs of a run, if present, are in a separate
+fallback and the batches of stays came later, in their own commits (the last two code commits). The outputs of a run, if present, are in a separate
 commit on top of the code commits.
 
 ## How to run
@@ -26,6 +26,19 @@ commit on top of the code commits.
    The parquet files go to `Dataset/eicu/from_pipeline/` (gitignored); `6_validate` writes its reports to
    `Cleaning/validation_outputs/` and `4_organize` the plots `numericals.pdf` and `categoricals.pdf` to
    `Cleaning/`, as on `main`.
+   **Full cohort: run `1_organize` and `3_organize` in batches of stays.** With the bedside-monitor values the
+   long table has about 680 million rows; in one go the two notebooks need about 250 and 380 GB of memory. Set
+   `ORGANIZE_BATCH="i/N"` and run both notebooks for i = 1 ... N in order (the stay ids sorted and split into N
+   parts); the last batch joins the N results into `ltm_clipped_grided.parquet`, then `4_organize`, `5_organize`
+   and `6_validate` run once, with `ORGANIZE_BATCH` unset. `2_organize` reads the whole `ltm.parquet`, which a batch
+   run does not write: skip it. Each step works stay by stay, so the result equals one run (checked on a
+   5,000-hospitalisation sample with 3 and 7 batches: identical tables, reports and plots).
+   ```
+   for i in $(seq 1 10); do
+     ORGANIZE_BATCH=$i/10 jupyter nbconvert --to notebook --execute --inplace 1_organize.ipynb
+     ORGANIZE_BATCH=$i/10 jupyter nbconvert --to notebook --execute --inplace 3_organize.ipynb
+   done
+   ```
 3. Set `NUMEXPR_MAX_THREADS=1`. On Windows, multithreaded runs of `3_organize` once skipped a clip bound
    silently and once wrote every last-value column empty; single-threaded runs have been clean since. The two
    `eicu-assert-*` cells stop the run if it happens again.
@@ -48,7 +61,8 @@ commit on top of the code commits.
 | Comments | MIMIC-IV notes on `outtime` replaced by the eICU fact (an ICU death's time is the unit discharge, `outtime`) |
 | `6_validate` | G1 labelled "within plausible bands" (bands unchanged); the closing review of the MIMIC-IV report removed |
 | Follow-up horizon | `study_parameters.json` `{"horizon_days": 7}`, read by `5_organize` and `6_validate` (30 was typed in three places); the last decision `T_MAX = 2 * horizon_days - 1` (13; was 59) and the values in labels and comments are derived from it; names without the horizon: `mortality_after_discharge` (was `mortality_after_discharge_30d`), `truncate_followup_t`, `sf_eicudata_fu` |
-| Bedside monitor as a fallback (last commit) | `3_organize`, new cells `eicu-monitor-md` / `eicu-monitor-combine` right after the pivot: for 10 vital-sign variables, at each timestamp the nurse-charted value when there is one (also when the monitor has a value then), else the `<variable>_monitor` value from BlendedICU; the monitor columns are then dropped, and Combine ABP, O2 saturation, clipping and gridding run unchanged (MAP: each of its six inputs is nurse, else monitor) |
+| Bedside monitor as a fallback | `3_organize`, new cells `eicu-monitor-md` / `eicu-monitor-combine` right after the pivot: for 10 vital-sign variables, at each timestamp the nurse-charted value when there is one (also when the monitor has a value then), else the `<variable>_monitor` value from BlendedICU; the monitor columns are then dropped, and Combine ABP, O2 saturation, clipping and gridding run unchanged (MAP: each of its six inputs is nurse, else monitor) |
+| Batches of stays (last commit) | `1_organize` / `3_organize`: optional environment variable `ORGANIZE_BATCH="i/N"`; `1_organize` reads batch i of the stays and writes `ltm_part<i>.parquet`, `3_organize` writes `ltm_clipped_grided_part<i>.parquet` and its last batch joins the parts into `ltm_clipped_grided.parquet`; unset = one run, as before (cells `fa88549e`, `e89258e5`, `7f9b6dc5`, `f02a3c74`) |
 
 ## Also relevant to the MIMIC-IV notebooks on `main`
 - **Gridding baseline bug.** In `3_organize`'s gridding cell the baseline columns (intime, outtime, los,
